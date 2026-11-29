@@ -1,4 +1,4 @@
-#Requires -Version 7.4
+#Requires -Version 7.6
 # No Pester dependency: every WSL invocation and network download is mocked.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -54,68 +54,22 @@ try {
     Assert-Throws { Get-StableRelease 'Azure/bicep' 'bicep-linux-x64' } 'asset URL'
     $script:assetOverride = ''
 
-    # Exercise signer identity/status handling with a mocked GPG process.
-    function Invoke-WebRequest {
-        param($Uri, $OutFile)
-        [IO.File]::WriteAllText($OutFile, 'not an official image')
-    }
-    function Get-Command { param($Name, $ErrorAction); [pscustomobject]@{ Source = 'mock-gpg' } }
-    $script:trustedKey = $true
-    $script:validSignature = $true
-    function Invoke-Gpg {
-        param($Executable, $Arguments)
-        if ('--show-keys' -in $Arguments) {
-            if ($script:trustedKey) { 'fpr:::::::::2BC94FFF7015A5F28F1537AD0CD9FED33135CE90:' } else { 'fpr:::::::::UNTRUSTED:' }
-        } elseif ('--verify' -in $Arguments -and $script:validSignature) {
-            '[GNUPG:] VALIDSIG 2BC94FFF7015A5F28F1537AD0CD9FED33135CE90 2026-01-01'
-        }
-    }
-    $signatureDirectory = Join-Path $testDirectory 'signature'
-    New-Item -ItemType Directory -Path $signatureDirectory | Out-Null
-    $fixtureChecksum = Join-Path $signatureDirectory 'checksum'
-    $fixtureSignature = Join-Path $signatureDirectory 'checksum.sig'
-    [IO.File]::WriteAllText($fixtureChecksum, 'fixture')
-    [IO.File]::WriteAllText($fixtureSignature, 'fixture')
-    Assert-ImageSignature $signatureDirectory $fixtureChecksum $fixtureSignature
-    Remove-Item -LiteralPath (Join-Path $signatureDirectory 'gnupg') -Recurse
-    $script:trustedKey = $false
-    Assert-Throws { Assert-ImageSignature $signatureDirectory $fixtureChecksum $fixtureSignature } 'fingerprint'
-    Remove-Item -LiteralPath (Join-Path $signatureDirectory 'gnupg') -Recurse
-    $script:trustedKey = $true
-    $script:validSignature = $false
-    Assert-Throws { Assert-ImageSignature $signatureDirectory $fixtureChecksum $fixtureSignature } 'not signed'
-    Remove-Item Function:\Get-Command
-    function Assert-ImageSignature {}
-    function Invoke-WebRequest {
-        param($Uri, $OutFile)
-        if ($Uri -like '*-wsl-checksum') {
-            [IO.File]::WriteAllText($OutFile, ('0' * 64) + ' *AzureLinux-4.0-x86_64.wsl')
-        } else { [IO.File]::WriteAllText($OutFile, 'fake image or signature') }
-    }
-    Assert-Throws { Get-VerifiedImage x64 } 'checksum mismatch'
-    Assert-Throws { Get-VerifiedImage arm64 } 'architecture-matched checksum'
-
     function Test-Path {
         param($Path)
         return $Path -notlike 'HKLM:*'
     }
+    $script:mockWslVersion = 'WSL version: 3.0.5.0'
     function Invoke-Wsl {
         param([string[]]$Arguments)
-        if ($Arguments[0] -eq '--version') { return ("WSL version: 3.0.4.0".ToCharArray() -join "`0") }
+        if ($Arguments[0] -eq '--version') { return ($script:mockWslVersion.ToCharArray() -join "`0") }
     }
     Assert-Prerequisites
+    $script:mockWslVersion = 'WSL version: 2.6.0.0'
+    Assert-Throws { Assert-Prerequisites } 'WSL 3\.0\.0\+'
     Remove-Item Function:\Test-Path
     function Assert-Prerequisites {}
     $script:testArchitecture = 'x64'
     function Get-HostArchitecture { $script:testArchitecture }
-    function Get-VerifiedImage {
-        param($Architecture)
-        $directory = Join-Path $testDirectory 'download'
-        New-Item -ItemType Directory -Path $directory -Force | Out-Null
-        $package = Join-Path $directory 'fake.wsl'
-        [IO.File]::WriteAllText($package, 'fixture')
-        return $package
-    }
     $script:calls = [Collections.Generic.List[object]]::new()
     $script:existing = $true
     $script:failSystem = $false
@@ -153,8 +107,7 @@ try {
     Invoke-Bootstrap
     Assert-True (@($calls | Where-Object { $_[0] -eq '--install' }).Count -eq 1) 'Missing distro must install exactly once.'
     $installCall = @($calls | Where-Object { $_[0] -eq '--install' })[0]
-    Assert-True ($installCall[4] -eq 'AzureLinux-4-GA') 'The GA image must install alongside the existing beta distro.'
-    Assert-True (-not (Test-Path (Join-Path $testDirectory 'download'))) 'Temporary image must be cleaned up.'
+    Assert-True (($installCall -join ' ') -eq '--install AzureLinux-4 --name AzureLinux-4-GA --no-launch') 'The GA image must install from the WSL online catalog alongside the existing beta distro.'
 
     $calls.Clear()
     $script:existing = $true
@@ -188,7 +141,7 @@ try {
     }).Count -eq 0) 'Bootstrap must never remove, stop, or convert existing distros.'
     $bootstrapSource = Get-Content (Join-Path $PSScriptRoot '..\bootstrap.ps1') -Raw
     Assert-True ($bootstrapSource -notmatch 'ApplyDotfiles|jonathan-vella/dotfiles') 'Core bootstrap has no personal dotfiles dependency.'
-    Write-Host 'PASS: latest release/digest selection, signer identity, image checksum, UTF-16 output, stdin transport and safe orchestration checks.'
+    Write-Host 'PASS: latest release/digest selection, WSL prerequisite version, UTF-16 output, stdin transport and safe orchestration checks.'
 } finally {
     Remove-Item -LiteralPath $testDirectory -Recurse -Force
 }

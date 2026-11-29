@@ -1,4 +1,4 @@
-#Requires -Version 7.4
+#Requires -Version 7.6
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
@@ -39,7 +39,7 @@ function Invoke-Wsl {
 }
 
 function Assert-Prerequisites {
-    if (-not $IsWindows) { throw 'Run this entry point in Windows PowerShell 7.4 or newer.' }
+    if (-not $IsWindows) { throw 'Run this entry point in Windows PowerShell 7.6 or newer.' }
     if (-not (Test-Path $Wsl)) {
         throw 'WSL is missing. In an elevated Windows terminal run: wsl --install --no-distribution. Reboot when requested, then rerun.'
     }
@@ -54,8 +54,8 @@ function Assert-Prerequisites {
     } catch {
         throw "Modern WSL is unavailable. Run wsl --update yourself (or elevated wsl --install --no-distribution if missing), reboot if requested, then rerun. $_"
     }
-    if ($versionOutput -notmatch '(\d+\.\d+\.\d+)(?:\.\d+)?' -or [version]$Matches[1] -lt [version]'2.6.0') {
-        throw 'WSL 2.6.0+ is required. Run wsl --update yourself, reboot if requested, then rerun.'
+    if ($versionOutput -notmatch '(\d+\.\d+\.\d+)(?:\.\d+)?' -or [version]$Matches[1] -lt [version]'3.0.0') {
+        throw 'WSL 3.0.0+ is required. Run wsl --update yourself, reboot if requested, then rerun.'
     }
     try {
         Invoke-Wsl -Arguments @('--status') | Out-Host
@@ -88,72 +88,6 @@ function Get-StableRelease {
     return [pscustomobject]@{ Version = $release.tag_name.Substring(1); Hash = $hash }
 }
 
-function Invoke-Gpg {
-    param([string]$Executable, [string[]]$Arguments)
-    $output = & $Executable @Arguments
-    if ($LASTEXITCODE -ne 0) { throw 'Microsoft image signature/key verification failed; no image was installed.' }
-    return $output
-}
-
-function Assert-ImageSignature {
-    param([string]$Directory, [string]$Checksum, [string]$Signature)
-    $gpg = Get-Command gpg.exe -ErrorAction SilentlyContinue
-    if (-not $gpg) {
-        $gitGpg = Join-Path $env:ProgramFiles 'Git\usr\bin\gpg.exe'
-        if (-not (Test-Path $gitGpg)) { throw 'Fresh image verification requires GnuPG on Windows (for example Git for Windows). Install it explicitly, then rerun.' }
-        $executable = $gitGpg
-    } else { $executable = $gpg.Source }
-    $gpgHome = Join-Path $Directory 'gnupg'
-    New-Item -ItemType Directory -Path $gpgHome | Out-Null
-    $key = Join-Path $gpgHome 'microsoft.asc'
-    Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/microsoft/azurelinux/refs/heads/4.0/base/comps/azurelinux-repos/RPM-GPG-KEY-azurelinux-4.0-primary' -OutFile $key
-    Copy-Item -LiteralPath $Checksum -Destination (Join-Path $gpgHome 'checksum')
-    Copy-Item -LiteralPath $Signature -Destination (Join-Path $gpgHome 'checksum.sig')
-    # Relative names work with both native Windows and Git for Windows GnuPG.
-    Push-Location $gpgHome
-    try {
-        $common = @('--no-options', '--homedir', '.', '--batch', '--no-autostart')
-        $keyInfo = (Invoke-Gpg $executable ($common + @('--with-colons', '--show-keys', 'microsoft.asc'))) -join "`n"
-        $fingerprint = '2BC94FFF7015A5F28F1537AD0CD9FED33135CE90'
-        if ($keyInfo -notmatch "(?m)^fpr:::::::::$fingerprint`:") { throw 'Unexpected Microsoft signing key fingerprint.' }
-        Invoke-Gpg $executable ($common + @('--dearmor', '--output', 'microsoft.gpg', 'microsoft.asc')) | Out-Null
-        $status = (Invoke-Gpg $executable ($common + @('--no-default-keyring', '--keyring', 'microsoft.gpg',
-            '--status-fd', '1', '--verify', 'checksum.sig', 'checksum'))) -join "`n"
-        if ($status -notmatch "(?m)^\[GNUPG:\] VALIDSIG $fingerprint ") {
-            throw 'Checksum was not signed by the trusted Microsoft key.'
-        }
-    } finally {
-        Pop-Location
-    }
-}
-
-function Get-VerifiedImage {
-    param([ValidateSet('x64', 'arm64')][string]$Architecture)
-    $directory = Join-Path ([IO.Path]::GetTempPath()) ("wsl-launchpad-" + [guid]::NewGuid())
-    New-Item -ItemType Directory -Path $directory | Out-Null
-    $imageArch = if ($Architecture -eq 'x64') { 'x86_64' } else { 'aarch64' }
-    $name = "AzureLinux-4.0-$imageArch.wsl"
-    $package = Join-Path $directory $name
-    try {
-        $checksum = Join-Path $directory 'checksum'
-        $signature = Join-Path $directory 'checksum.sig'
-        Invoke-WebRequest -Uri "https://aka.ms/azurelinux-4.0-$imageArch-wsl-checksum" -OutFile $checksum
-        Invoke-WebRequest -Uri "https://aka.ms/azurelinux-4.0-$imageArch-wsl-checksum-signature" -OutFile $signature
-        Assert-ImageSignature $directory $checksum $signature
-        $lines = @(Get-Content $checksum | Where-Object { $_ -cmatch "^([a-f0-9]{64})\s+\*?$([regex]::Escape($name))$" })
-        if ($lines.Count -ne 1) { throw 'Missing unique architecture-matched checksum in the signed Microsoft manifest.' }
-        $expected = ($lines[0] -split '\s+')[0]
-        Invoke-WebRequest -Uri "https://aka.ms/azurelinux-4.0-$imageArch.wsl" -OutFile $package
-        if ((Get-FileHash -Algorithm SHA256 $package).Hash -ne $expected) {
-            throw 'WSL image checksum mismatch. No image was installed; retry if Microsoft is publishing a new image.'
-        }
-        return $package
-    } catch {
-        Remove-Item -LiteralPath $directory -Recurse -Force
-        throw
-    }
-}
-
 function Invoke-Bootstrap {
     if ($LinuxUser -eq 'root') { throw 'Choose a non-root Linux user explicitly.' }
     Assert-Prerequisites
@@ -165,12 +99,7 @@ function Invoke-Bootstrap {
     $installed = @((Invoke-Wsl -Arguments @('--list', '--quiet')) |
         ForEach-Object { ($_ -replace "`0", '').Trim() })
     if ($Distro -notin $installed) {
-        $package = Get-VerifiedImage $arch
-        try {
-            Invoke-Wsl -Arguments @('--install', '--from-file', $package, '--name', $Distro, '--no-launch') | Out-Host
-        } finally {
-            Remove-Item -LiteralPath (Split-Path $package) -Recurse -Force
-        }
+        Invoke-Wsl -Arguments @('--install', 'AzureLinux-4', '--name', $Distro, '--no-launch') | Out-Host
     }
     $list = ((Invoke-Wsl -Arguments @('--list', '--verbose')) -join "`n") -replace "`0", ''
     if ($list -notmatch "(?m)^\s*\*?\s*$([regex]::Escape($Distro))\s+.+?\s+2\s*$") {

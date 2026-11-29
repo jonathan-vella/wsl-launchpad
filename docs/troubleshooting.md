@@ -17,10 +17,6 @@ to work around the problem.
   The bootstrap will not restart the host.
 - **Virtualization or WSL status error:** resolve the Windows/firmware prerequisite
   shown by `wsl --status`; rerun after WSL is ready.
-- **GnuPG unavailable:** fresh image install requires `gpg.exe` on `PATH` or the
-  Git for Windows copy at `C:\Program Files\Git\usr\bin\gpg.exe`. Install Git
-  for Windows or GnuPG yourself, then retry. Existing distro setup does not
-  require GnuPG.
 - **No release digest, API rate limit, or download failure:** retry when the
   official endpoint is available. Do not use an unchecked binary or disable
   signature verification.

@@ -72,26 +72,24 @@ they are tested on their target environments.
 
 ## Download verification
 
-For a fresh install, the signed checksum must come from Microsoft's trusted
-key with fingerprint
-`2BC9 4FFF 7015 A5F2 8F15 37AD 0CD9 FED3 3135 CE90`. The image must match
-the architecture-specific checksum in that manifest. The fingerprint is a
-trust anchor, not a version pin. If the key changes, verification stops
-until the new key is reviewed independently.
+For a fresh install, `bootstrap.ps1` runs
+`wsl --install AzureLinux-4 --name AzureLinux-4-GA --no-launch`, and WSL
+verifies the downloaded image against the SHA-256 checksum in Microsoft's WSL
+distribution manifest.
 
 Bicep and Copilot CLI downloads require official release URLs and SHA-256
 digests from the official release API. The bootstrap does not use a GitHub
-token or authenticated download header. Never bypass signature or checksum
-verification to get past a setup failure.
+token or authenticated download header. Never bypass checksum verification to
+get past a setup failure.
 
 ## Safe local checks
 
 Run commands from the repository root, not the `docs` directory. These tests
-use temporary fixtures and mock WSL, network, GPG, release responses, and
+use temporary fixtures and mock WSL, network, release responses, and
 device settings. They do not provision WSL, install packages, sign in, or
 apply dotfiles to your actual user.
 
-In Windows PowerShell 7.4 or newer:
+In Windows PowerShell 7.6 or newer:
 
 ```powershell
 pwsh -NoProfile -File .\tests\test-bootstrap.ps1
