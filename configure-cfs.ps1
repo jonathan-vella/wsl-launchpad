@@ -1,4 +1,4 @@
-#Requires -Version 7.4
+#Requires -Version 7.6
 <#
 .SYNOPSIS
     Saves optional Microsoft CFS feed settings for the current Windows user.
@@ -275,7 +275,7 @@ function Invoke-CfsSetup {
     )
 
     if (-not $IsWindows) {
-        throw 'Run with PowerShell 7.4 or newer on Windows. From WSL, use pwsh.exe and the Windows-hosted script.'
+        throw 'Run with PowerShell 7.6 or newer on Windows. From WSL, use pwsh.exe and the Windows-hosted script.'
     }
     if ($WslDistribution -and -not $ConfigureClients) {
         throw '-WslDistribution requires -ConfigureClients.'

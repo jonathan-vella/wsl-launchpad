@@ -108,7 +108,7 @@ use an approved, authenticated Azure Artifacts feed for CI and automated builds.
 
 ## Run from Windows
 
-Use **PowerShell 7.4 or newer** in an external Windows terminal. Keep the
+Use **PowerShell 7.6 or newer** in an external Windows terminal. Keep the
 Launchpad checkout on a local Windows disk, not inside a devcontainer or at a
 WSL/network path. Run from its folder:
 

@@ -10,15 +10,13 @@ see [Launchpad validation status](validation.md) for what has actually been test
 ## Before you start
 
 - Windows on native x64 or ARM64, hardware virtualization, and WSL 2.
-- PowerShell 7.4 or newer on Windows, `pwsh`, not Windows PowerShell 5.1.
-- WSL 2.6.0 or newer. Launchpad checks this but does not install or update WSL.
-- For a fresh distribution: GnuPG, `gpg.exe` on PATH or bundled with Git for
-  Windows, to verify Microsoft's signed image checksum.
+- PowerShell 7.6 or newer on Windows, `pwsh`, not Windows PowerShell 5.1.
+- WSL 3.0.0 or newer. Launchpad checks this but does not install or update WSL.
 - Internet access to Microsoft's Azure Linux/WSL services, Azure Linux package
   repositories, GitHub's unauthenticated release API and official release
   assets, and GitHub CLI packages.
 - Enough disk space for the distribution and packages.
-- Git for Windows if cloning; its bundled GnuPG can satisfy image verification.
+- Git for Windows if cloning.
 
 On a managed device, follow your organization's installation and security
 policies. Launchpad does not change Defender, firewall, or Intune settings.
@@ -35,7 +33,7 @@ wsl --status
 
 If PowerShell is missing, follow the
 [Windows installation guide](https://learn.microsoft.com/powershell/scripting/install/installing-powershell-on-windows).
-For Git and bundled GnuPG, use [Git for Windows](https://gitforwindows.org/).
+For Git, use [Git for Windows](https://gitforwindows.org/).
 
 If WSL is missing, open an elevated Windows terminal and run:
 
@@ -56,8 +54,9 @@ A pending Windows servicing reboot stops setup.
 
 ## What the bootstrap changes
 
-It installs a signature- and checksum-verified AzureLinux-4-GA distro if missing,
-or checks and reuses the existing one. It installs or updates native Linux tools, enables
+It installs `AzureLinux-4` from the WSL distribution catalog as `AzureLinux-4-GA`
+if missing (WSL verifies the image against the manifest SHA-256), or checks and
+reuses the existing one. It installs or updates native Linux tools, enables
 weekly RPM updates, and creates your chosen Linux user if needed.
 **AzureLinux-4-GA becomes the default WSL distribution, and your chosen user
 becomes its default account.** This changes what a plain `wsl` command opens.
@@ -86,8 +85,7 @@ Set-Location .\wsl-launchpad
 
 No fork or personal GitHub copy is required. Alternatively, choose
 Code > Download ZIP on GitHub, extract it, and open PowerShell 7 in the
-folder containing `bootstrap.ps1` and `provision.sh`. A ZIP download does
-not remove the GnuPG prerequisite.
+folder containing `bootstrap.ps1` and `provision.sh`.
 
 If repository access requires authentication, use an account with access.
 Never put tokens in clone URLs or scripts. Keep personal settings in
@@ -109,10 +107,10 @@ pwsh -NoProfile -File .\bootstrap.ps1 -LinuxUser devuser
 Wait for downloads and installation to finish. No separate Linux terminal
 or interactive account creation is needed during this step.
 
-The bootstrap checks Windows architecture and WSL prerequisites, downloads
-the matching Microsoft `.wsl` image if needed, and verifies its signed
-checksum in a temporary keyring. It then checks WSL 2, Azure Linux 4,
-native architecture, and systemd before provisioning.
+The bootstrap checks Windows architecture and WSL prerequisites, and installs
+`AzureLinux-4` from the WSL distribution catalog as `AzureLinux-4-GA` if needed
+(WSL verifies the image against its manifest SHA-256). It then checks WSL 2,
+Azure Linux 4, native architecture, and systemd before provisioning.
 See [download verification](validation.md#download-verification).
 
 Successful setup ends with:

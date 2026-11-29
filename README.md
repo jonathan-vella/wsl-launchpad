@@ -14,15 +14,15 @@ GA status does not mean every Launchpad path has been tested; see
 You do not need to fork the repository. Clone it or download and extract a ZIP.
 Read the [setup guide](docs/setup.md) before running anything.
 
-From a local Windows checkout, in **PowerShell 7.4 or newer**, replace
+From a local Windows checkout, in **PowerShell 7.6 or newer**, replace
 `devuser` with your chosen non-root Linux username:
 
 ```powershell
 pwsh -NoProfile -File .\bootstrap.ps1 -LinuxUser devuser
 ```
 
-Requires native x64 or ARM64 Windows, WSL 2.6.0 or newer, and GnuPG for a
-fresh image install. Launchpad does not install WSL or reboot Windows.
+Requires native x64 or ARM64 Windows and WSL 3.0.0 or newer. Launchpad does not
+install WSL or reboot Windows.
 
 The bootstrap installs AzureLinux-4-GA if missing, otherwise checks and reuses it. It
 installs or updates Linux tools, enables weekly RPM updates, and creates the

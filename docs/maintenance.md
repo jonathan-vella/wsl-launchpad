@@ -46,7 +46,7 @@ unchanged Git checkout, review `git status --short`, then `git pull --ff-only`.
 If it has local changes or diverged history, resolve them before updating.
 For a ZIP checkout, use a separately extracted current copy.
 
-From that Windows checkout in PowerShell 7.4 or newer, use the same Linux
+From that Windows checkout in PowerShell 7.6 or newer, use the same Linux
 username as the original setup:
 
 ```powershell

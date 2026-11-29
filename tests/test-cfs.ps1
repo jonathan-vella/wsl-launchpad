@@ -1,4 +1,4 @@
-#Requires -Version 7.4
+#Requires -Version 7.6
 # Persistence is mocked; these tests never change the host environment.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
