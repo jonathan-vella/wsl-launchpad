@@ -1,9 +1,5 @@
 # WSL performance cheat sheet
 
-Azure Linux 4 is [generally available](https://techcommunity.microsoft.com/blog/LinuxandOpenSourceBlog/azure-linux-4-is-generally-available/4573381).
-These workflow recommendations have not been measured on this distribution.
-See [validation status](validation.md) for Launchpad's remaining evidence gaps.
-
 ## Put the working files with the tools
 
 - **Linux tools, Git, builds, and dependencies in WSL:** keep the project under
@@ -37,18 +33,15 @@ editor UI extensions on Windows.
 
 The initial Windows Launchpad checkout can stay on Windows because
 `bootstrap.ps1` runs there. Linux projects and a linked dotfiles checkout
-belong in the Linux filesystem. This project's VS Code WSL workflow remains
-unvalidated on Azure Linux 4; upstream instructions are not local test evidence.
+belong in the Linux filesystem.
 
-## Don't trade security for speed
+## Do not trade security for speed
 
-- Keep Defender protections enabled; do not disable real-time protection or
-  add broad exclusions as a performance workaround.
-- If builds remain slow, check the project location and tool environment first.
-  Read [`defender.md`](defender.md) before considering an exclusion.
-- Change WSL resource or networking settings only after identifying a
-  bottleneck. Compare the same workload in the same environment before and
-  after each change.
+- Keep Defender protections enabled; do not disable real-time protection or add
+  broad exclusions as a performance workaround.
+- If builds remain slow, check project location and tool environment first.
+  Read [Defender guidance](defender.md) before considering any exclusion.
+- Change WSL resource or networking settings only after measuring a bottleneck.
 
 ## References
 

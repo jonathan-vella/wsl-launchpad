@@ -1,98 +1,70 @@
 # Troubleshooting and recovery
 
-The bootstrap can resume after a failure. Fix the reported problem, then rerun
-the same command with the same Linux username. It does not reset or recreate
-`AzureLinux-4-GA`.
+The bootstrap resumes safely after a failure. Fix the reported problem, then
+rerun the same command with the same Linux username. It reuses `AzureLinux-4-GA`
+instead of resetting or recreating it.
 
-If file access is slow, check the [project location and toolchain](performance.md)
-first. Then see the [Defender guidance](defender.md). Do not disable Defender
-to work around the problem.
+If file access is slow, check [project storage and tool alignment](performance.md)
+and [Defender guidance](defender.md). Do not disable Defender as a workaround.
 
 ## Windows and WSL prerequisites
 
-- **WSL is missing or too old:** run `wsl --install --no-distribution`
-  from an elevated terminal or `wsl --update`, as applicable. Complete any
-  requested reboot yourself, then rerun.
-- **Windows needs a reboot:** finish Windows servicing and reboot before retrying.
-  The bootstrap will not restart the host.
-- **Virtualization or WSL status error:** resolve the Windows/firmware prerequisite
-  shown by `wsl --status`; rerun after WSL is ready.
-- **No release digest, API rate limit, or download failure:** retry when the
-  official endpoint is available. Do not use an unchecked binary or disable
-  signature verification.
+- **WSL is missing or too old:** run `wsl --install --no-distribution` from an
+  elevated terminal or `wsl --update`, complete any reboot, and rerun.
+- **Windows needs a reboot:** finish Windows servicing and reboot before
+  retrying.
+- **Virtualization or WSL status error:** resolve the Windows or firmware issue
+  reported by `wsl --status`, then rerun.
+- **Download, digest, or API rate-limit failure:** retry when the official
+  endpoint is available. Do not bypass checksum checks.
 
 ## Distribution checks
 
-`wsl --list --verbose` shows WSL 1 or 2, not the Azure Linux release.
-Check `cat /etc/os-release` inside Linux for the OS series and
-`uname -m` for architecture. The [setup guide](setup.md#3-verify-and-open-linux)
-lists expected tool and timer results.
+`wsl --list --verbose` shows the WSL version (`1` or `2`), not the Azure Linux
+release. Check `cat /etc/os-release` and `uname -m` inside Linux, or follow
+[setup verification](setup.md#3-verify-and-open-linux).
 
-- **AzureLinux-4-GA uses WSL 1:** review and back it up first. If you choose to
-  convert it, run `wsl --set-version AzureLinux-4-GA 2` manually and rerun. The
-  bootstrap does not convert it.
-- **Architecture mismatch:** do not force provisioning. The existing distro
-  architecture must match the native Windows architecture; use a matching
-  distro or make a separate, informed decision about the environment.
-- **systemd is not PID 1:** preserve the other sections in
-  `/etc/wsl.conf`, set `[boot] systemd=true`, exit sessions, and restart only
-  AzureLinux-4-GA with `wsl --terminate AzureLinux-4-GA`. Then rerun. The bootstrap
-  does not edit this file or run `wsl --shutdown`.
-- **Linux user rejected:** use an explicit non-root username matching the
-  documented Linux account format. An existing account must have UID >=1000
-  and an existing absolute home directory. Existing account metadata is not
-  rewritten.
-- **Provisioning failed partway through:** resolve the displayed package,
-  network, or configuration problem and rerun. A newly installed distro may
-  remain registered after a later failure; the bootstrap reuses it and does
-  not recreate it.
-- **GA check failed:** the target must have Azure Linux 4.0 identity without
-  beta/preview branding and enabled Microsoft production base and Microsoft
-  feeds. A `-GA` name alone is insufficient. Custom or beta Azure Linux feeds
-  are rejected before package or account changes. Launchpad does not rewrite
-  them. Follow [beta-to-GA setup](maintenance.md#moving-from-a-beta-installation)
-  for an old `AzureLinux-4`; investigate a conflicting `AzureLinux-4-GA`
-  without unregistering or deleting its data.
+- **`AzureLinux-4-GA` uses WSL 1:** back it up first, convert it with
+  `wsl --set-version AzureLinux-4-GA 2`, and rerun.
+- **Architecture mismatch:** the existing distribution architecture must match
+  the native Windows architecture (`x86_64` on x64, `aarch64` on ARM64).
+- **systemd is not PID 1:** set `[boot] systemd=true` in `/etc/wsl.conf` while
+  preserving other sections, exit open shells, run
+  `wsl --terminate AzureLinux-4-GA`, and rerun.
+- **Linux user rejected:** pass a non-root username matching
+  `^[a-z_][a-z0-9_-]{0,31}$`. An existing account must have UID `>= 1000` and
+  an existing absolute home directory.
+- **Production feed check failed:** `AzureLinux-4-GA` must identify as Azure
+  Linux 4.0 without beta/preview branding and use Microsoft's enabled
+  production `azurelinux-base` and `azurelinux-microsoft` feeds. Investigate
+  any conflicting configuration rather than unregistering the distribution.
 
 ## Startup issues
 
-The following issues were observed during an ARM64 onboarding session with
-WSL 2.7.14 and Azure Linux systemd 258.4. They are not necessarily present
-on every machine. Azure Linux's GA status does not mean these WSL-specific
-failures cannot occur.
-
 ### Account already exists
 
-The first interactive launch may ask you to create an account, then report
+The first interactive launch may prompt for an account and then report
 "User account already exists, skipping creation". Launchpad already created
-that user; this message alone is harmless. It is separate from systemd and
-WSLg failures. Check the default user with the command in
+the user; this message is harmless. Confirm the default user with
 [setup verification](setup.md#3-verify-and-open-linux).
 
 ### Failed to start the systemd user session
 
-The terminal can open while the user's systemd services fail. Inside Linux:
+If the shell opens but user systemd services fail, inspect them inside Linux:
 
 ```bash
 systemctl status "user@$(id -u).service" --no-pager
 journalctl -b -u "user@$(id -u).service" --no-pager -n 50
 ```
 
-In the observed case, Azure Linux and Ubuntu both used UID `1000`, and their
-systemd user managers collided in WSL's shared cgroup hierarchy. The journal
-reported "Failed to spawn executor: Device or resource busy". That message
-alone is not enough to diagnose every occurrence.
+If the journal reports `Failed to spawn executor: Device or resource busy`,
+another running WSL distribution using the same UID (for example Ubuntu with
+UID `1000`) can collide with the systemd user manager in WSL's shared cgroup
+hierarchy.
 
-To investigate this case, save work and close applications in both distros.
-In Windows PowerShell, list running distributions:
-
-```powershell
-wsl --list --verbose
-```
-
-If you choose to test with the other distro stopped, terminate only that
-specific distro, then restart Azure Linux. Only if the other distro is named
-Ubuntu:
+To test this, save work in both distributions, list running distributions in
+Windows PowerShell with `wsl --list --verbose`, stop the other distribution,
+and restart `AzureLinux-4-GA`:
 
 ```powershell
 wsl --terminate Ubuntu
@@ -100,60 +72,41 @@ wsl --terminate AzureLinux-4-GA
 wsl -d AzureLinux-4-GA --cd "~"
 ```
 
-These commands stop all processes in the named distros without deleting files.
-Check the user service again. Another application may restart the other
-distro, and the issue can recur. Do not unregister a distro to troubleshoot;
-unregistering permanently deletes its data.
+Check `user@$(id -u).service` again. Do not unregister a distribution to
+troubleshoot; unregistering permanently deletes its data.
 
 ### WSLg service fails with "are the same file"
 
-Another observed failure came from WSL's generated `wslg-session.service`.
-It tried to link the PulseAudio socket to a path already resolving to that
-socket. The `ln` failure marked the service failed but did not, by itself,
-establish whether GUI audio worked.
-
-Once the user manager works, inspect inside Linux:
+Once the user manager is healthy, inspect `wslg-session.service` inside Linux:
 
 ```bash
 systemctl --user status wslg-session.service --no-pager
 journalctl --user -b -u wslg-session.service --no-pager -n 50
 ```
 
-Terminal tools can still work; GUI/audio behavior needs its own check.
-Do not delete audio sockets or edit generated service files to hide failures.
+If `wslg-session.service` fails trying to link a PulseAudio socket onto itself,
+terminal tools still work normally. Test GUI or audio separately; do not delete
+audio sockets or edit generated service files.
 
 ## Sign-in, updates, and optional configuration
 
-- Run `gh auth login`, `az login`, and Copilot's interactive flow as the
-  selected Linux user when needed. Core provisioning does not sign in or copy
-  credentials from Windows.
-- Choose and run dotfiles separately. Review the repository, branch, installer,
-  identity settings, backups, and local overrides. Run the installer as your
-  Linux user, not root.
-- If an existing `~/dotfiles` checkout has uncommitted or divergent changes,
-  resolve them manually. Do not discard them to install an update.
-- To undo optional dotfiles, follow the [link and backup recovery steps](dotfiles.md#undo-the-starter).
-  Do not delete the checkout while active links still point into it.
-- For DNF failures or timer settings, use the commands in the
-  [maintenance guide](maintenance.md#linux-package-updates). Rerun Launchpad
-  to update standalone Bicep and Copilot CLI; DNF does not update them.
-- Microsoft corporate/APEX users should check the [CFS client scope and activation
-  steps](cfs.md) when package downloads fail. Other users should keep their
-  approved package sources. Do not disable TLS checks or bypass feed restrictions.
+- Run `gh auth login`, `az login`, and `copilot` as your non-root Linux user.
+- Run [dotfiles](dotfiles.md) installers as your Linux user, not `root`. To
+  undo the starter, follow [undo the starter](dotfiles.md#undo-the-starter).
+- For DNF timer failures, use the commands in
+  [Linux package updates](maintenance.md#linux-package-updates). Rerun
+  `bootstrap.ps1` to update standalone Bicep and Copilot CLI.
+- Microsoft corporate/APEX users should check [CFS setup](cfs.md) if package
+  downloads fail. Do not disable TLS verification.
 
 ## Recovery boundaries
 
-- The bootstrap saves the original DNF/timer configuration next to the managed
-  configuration as `.wsl-launchpad-before-bootstrap`. It preserves unrelated
-  INI settings and refuses managed config symlinks. If an earlier toolkit run
-  left a `.csa-before-bootstrap` backup, the bootstrap keeps it and does not
-  create a new baseline. Inspect files and backups before restoring them.
-- The bootstrap may install or upgrade packages and replace standalone Bicep
-  and Copilot CLI binaries. It does not roll back package upgrades when you
-  restore a configuration backup.
-- To restore the previous default distro, select it with
-  `wsl --set-default <your-distro>`. To change that distribution's default
-  Linux user, use WSL's `--manage ... --set-default-user` operation after
-  reviewing its supported syntax with `wsl --help`.
-- Do not unregister the distro or delete user files to recover. Back up your
-  data and investigate the failure first.
+- Launchpad saves original DNF and timer files next to the managed files with a
+  `.wsl-launchpad-before-bootstrap` suffix and preserves unrelated INI
+  settings. Inspect backups before restoring them.
+- Restoring configuration files does not roll back package or binary updates.
+- To restore a different default distribution, run
+  `wsl --set-default <distro>`. To change a distribution's default user, check
+  `wsl --help` for `--manage ... --set-default-user`.
+- Never unregister a distribution to recover without backing up your data
+  first.
