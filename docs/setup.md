@@ -53,7 +53,8 @@ The bootstrap installs `AzureLinux-4` from the WSL distribution catalog as
 `AzureLinux-4-GA` if missing (WSL verifies the image against its manifest
 SHA-256), or checks and reuses the existing one. It verifies Azure Linux 4.0
 production feeds, installs or updates the Linux tools, enables
-weekly RPM updates, and creates your chosen Linux user if needed.
+weekly RPM updates, and creates your chosen Linux user if needed. By default,
+it adds that user to `wheel` for standard password-required sudo access.
 **`AzureLinux-4-GA` becomes the default WSL distribution, and your chosen user
 becomes its default account.**
 
@@ -86,6 +87,9 @@ From the Launchpad folder in Windows PowerShell 7:
 ```powershell
 pwsh -NoProfile -File .\bootstrap.ps1 -LinuxUser devuser
 ```
+
+To skip granting sudo access, add `-NoSudo`. This leaves any existing sudo
+privileges unchanged; it does not revoke them.
 
 The bootstrap checks prerequisites, installs `AzureLinux-4` from the WSL
 distribution catalog as `AzureLinux-4-GA` if needed (WSL verifies the image
@@ -163,17 +167,30 @@ A new account gets a home directory, `/bin/bash`, and a locked password. WSL
 opens it without a password. Existing accounts are reused without rewriting
 their metadata.
 
-Launchpad does not grant sudo privileges. For administrative tasks, open a root
-shell from Windows PowerShell and run `exit` when done:
+By default, Launchpad installs sudo and adds your selected user to `wheel`,
+including on reruns with an existing account. It checks the sudoers syntax and
+the user's sudo permissions. It does not configure passwordless sudo or change
+the distribution's password policy. Use `-NoSudo` to skip granting access
+without removing any existing privileges.
 
-```powershell
-wsl -d AzureLinux-4-GA -u root --cd "~"
-```
-
-To set your user's password interactively from Windows PowerShell:
+Before using sudo, set or reset your Linux password privately from Windows
+PowerShell. Azure Linux requires at least **14 characters**, including when
+root resets it. Other password-quality checks can also reject a password.
+Nothing appears while typing, and this password is separate from Windows:
 
 ```powershell
 wsl -d AzureLinux-4-GA -u root -- passwd devuser
+```
+
+Exit and reopen any existing Linux shells so they pick up the new group
+membership, then run `sudo whoami` and enter your Linux password. It should
+print `root`.
+
+If you opted out of sudo, open a root shell from Windows PowerShell for
+administrative tasks and run `exit` when done:
+
+```powershell
+wsl -d AzureLinux-4-GA -u root --cd "~"
 ```
 
 ## Next steps

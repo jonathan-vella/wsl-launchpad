@@ -20,7 +20,10 @@ Requires native x64 or ARM64 Windows and WSL 3.0.0 or newer.
 
 The bootstrap installs `AzureLinux-4-GA` if missing, or checks and reuses it.
 It installs or updates the Linux tools, enables weekly RPM updates, and creates
-your Linux user if needed. **It sets `AzureLinux-4-GA` and that user as the WSL
+your Linux user if needed. It grants standard password-required sudo access;
+use `-NoSudo` to skip granting it. Set a Linux password privately before using
+sudo; Azure Linux requires at least 14 characters.
+**It sets `AzureLinux-4-GA` and that user as the WSL
 defaults.** It leaves other distributions untouched and does not sign you in or
 apply dotfiles.
 

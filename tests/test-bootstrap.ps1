@@ -101,6 +101,15 @@ try {
     Invoke-Bootstrap
     Assert-True (@($calls | Where-Object { $_[0] -eq '--install' }).Count -eq 0) 'Existing distro must not be reinstalled.'
     Assert-True ($calls[-1][0] -eq '--set-default') 'Default must follow verification.'
+    $systemCall = @($calls | Where-Object { 'system' -in $_ })[0]
+    Assert-True ($systemCall[-1] -eq 'standard') 'Standard sudo must be granted by default.'
+
+    $calls.Clear()
+    $NoSudo = $true
+    Invoke-Bootstrap
+    $systemCall = @($calls | Where-Object { 'system' -in $_ })[0]
+    Assert-True ($systemCall[-1] -eq 'none') 'NoSudo must skip granting sudo access.'
+    $NoSudo = $false
 
     $calls.Clear()
     $script:existing = $false
