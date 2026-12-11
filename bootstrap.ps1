@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory)]
     [ValidatePattern('^[a-z_][a-z0-9_-]{0,31}$')]
-    [string]$LinuxUser
+    [string]$LinuxUser,
+    [switch]$NoSudo
 )
 
 Set-StrictMode -Version Latest
@@ -90,6 +91,12 @@ function Get-StableRelease {
 
 function Invoke-Bootstrap {
     if ($LinuxUser -eq 'root') { throw 'Choose a non-root Linux user explicitly.' }
+    $sudoAccess = if ($NoSudo) { 'none' } else { 'standard' }
+    if ($NoSudo) {
+        Write-Host 'Sudo access will not be granted. Existing privileges are left unchanged.'
+    } else {
+        Write-Host "Standard password-required sudo access will be granted to $LinuxUser. Use -NoSudo to skip."
+    }
     Assert-Prerequisites
     $arch = Get-HostArchitecture
     $bicep = Get-StableRelease 'Azure/bicep' "bicep-linux-$arch"
@@ -107,10 +114,17 @@ function Invoke-Bootstrap {
     }
     Invoke-Wsl -Arguments @('-d', $Distro, '-u', 'root', '--exec', '/usr/bin/env', '-i',
         'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', '/bin/bash', '-s', '--',
-        'system', $LinuxUser, $arch, $bicep.Version, $bicep.Hash, $copilot.Version, $copilot.Hash) -InputText $helper | Out-Host
+        'system', $LinuxUser, $arch, $bicep.Version, $bicep.Hash, $copilot.Version, $copilot.Hash,
+        $sudoAccess) -InputText $helper | Out-Host
     Invoke-Wsl -Arguments @('--manage', $Distro, '--set-default-user', $LinuxUser) | Out-Host
     Invoke-Wsl -Arguments @('--set-default', $Distro) | Out-Host
     Write-Host 'Core setup verified. Sign-ins and optional dotfiles remain separate human steps.'
+    if (-not $NoSudo) {
+        Write-Host 'Before using sudo, set a Linux password if needed. New accounts have a locked password.'
+        Write-Host 'Azure Linux requires at least 14 characters. Its password policy is unchanged.'
+        Write-Host "Set or reset privately: wsl -d $Distro -u root -- passwd $LinuxUser"
+        Write-Host 'Exit and reopen any existing Linux shells to activate the wheel group membership.'
+    }
     Write-Host "Open: wsl -d $Distro -u $LinuxUser"
     Write-Host 'Sign in inside Linux: gh auth login --hostname github.com; az login; copilot'
     Write-Host 'No cloud sign-in or dotfiles installer was run.'

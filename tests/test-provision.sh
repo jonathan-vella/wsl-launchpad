@@ -86,6 +86,49 @@ if (select_user root) > "$work/root.log" 2>&1; then fail 'Accepted root user'; f
 if (select_user 'bad;name') > "$work/user.log" 2>&1; then fail 'Accepted shell metacharacters'; fi
 check grep -q 'non-root' "$work/root.log"
 
+# Account administration is mocked; no real users or sudoers files are changed.
+(
+    getent() { [[ "$*" == 'group wheel' ]]; }
+    visudo() { printf 'visudo %s\n' "$*" >> "$work/sudo-calls"; }
+    usermod() { printf 'usermod %s\n' "$*" >> "$work/sudo-calls"; }
+    sudo() { printf 'sudo %s\n' "$*" >> "$work/sudo-calls"; }
+    configure_sudo tester none
+    check test ! -e "$work/sudo-calls"
+    configure_sudo tester standard
+    configure_sudo tester standard
+    printf 'visudo -c\nusermod -aG wheel tester\nsudo -l -U tester\n' > "$work/expected-sudo"
+    cat "$work/expected-sudo" "$work/expected-sudo" > "$work/expected-rerun"
+    check cmp -s "$work/expected-rerun" "$work/sudo-calls"
+    rm "$work/sudo-calls"
+    if (configure_sudo tester invalid) > "$work/sudo-invalid.log" 2>&1; then
+        fail 'Accepted invalid sudo access'
+    fi
+    check test ! -e "$work/sudo-calls"
+    getent() { return 2; }
+    if (configure_sudo tester standard) > "$work/sudo-group.log" 2>&1; then
+        fail 'Accepted missing wheel group'
+    fi
+    check test ! -e "$work/sudo-calls"
+    getent() { return 0; }
+    visudo() { return 1; }
+    if (configure_sudo tester standard) > "$work/sudo-config.log" 2>&1; then
+        fail 'Accepted invalid sudoers configuration'
+    fi
+    check test ! -e "$work/sudo-calls"
+    visudo() { return 0; }
+    (
+        usermod() { return 1; }
+        if (configure_sudo tester standard) > "$work/sudo-usermod.log" 2>&1; then
+            fail 'Accepted failed wheel membership update'
+        fi
+        check test ! -e "$work/sudo-calls"
+    )
+    sudo() { return 1; }
+    if (configure_sudo tester standard) > "$work/sudo-denied.log" 2>&1; then
+        fail 'Accepted ineffective sudo access'
+    fi
+)
+
 # The real checksum function must reject bytes from a mocked downloader.
 curl() {
     while [[ $# -gt 0 ]]; do
@@ -103,4 +146,4 @@ status=0
 bash -s -- invalid < "$(dirname "${BASH_SOURCE[0]}")/../provision.sh" > "$work/stdin.log" 2>&1 || status=$?
 check test "$status" -eq 1
 check grep -q 'Expected system phase' "$work/stdin.log"
-printf 'PASS: isolated INI/timer idempotence, preservation, invalid users and binary hash checks.\n'
+printf 'PASS: isolated INI/timer preservation, sudo access, invalid users and binary hash checks.\n'

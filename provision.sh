@@ -85,6 +85,23 @@ Persistent=true
 EOF
 }
 
+configure_sudo() {
+    local user=$1 access=$2
+    case "$access" in
+        none)
+            printf 'Sudo access not granted; existing privileges are unchanged.\n'
+            return
+            ;;
+        standard) ;;
+        *) fail 'Expected sudo access: standard or none.' ;;
+    esac
+    getent group wheel >/dev/null || fail 'Missing wheel group; cannot grant standard sudo access.'
+    visudo -c || fail 'Invalid sudoers configuration; sudo access was not granted.'
+    usermod -aG wheel "$user" || fail "Could not add $user to wheel."
+    sudo -l -U "$user" || fail "Sudo access is not available for $user; review the wheel rule with visudo."
+    printf 'Standard sudo access granted to %s; a Linux password is required.\n' "$user"
+}
+
 assert_ga_repository() {
     local file=$1 section=$2 channel=$3
     [[ -r "$file" ]] || fail "Missing Azure Linux GA repository file: $file; no changes made."
@@ -124,8 +141,9 @@ assert_ga_release() {
 }
 
 provision_system() {
-    local user=$1 expected_arch=$2 bicep_version=$3 bicep_hash=$4 copilot_version=$5 copilot_hash=$6 arch work
+    local user=$1 expected_arch=$2 bicep_version=$3 bicep_hash=$4 copilot_version=$5 copilot_hash=$6 sudo_access=$7 arch work
     [[ "$EUID" -eq 0 ]] || fail 'System phase requires WSL root.'
+    [[ "$sudo_access" == standard || "$sudo_access" == none ]] || fail 'Expected sudo access: standard or none.'
     assert_ga_release
     case "$(uname -m)" in
         x86_64) arch=x64 ;;
@@ -139,7 +157,7 @@ provision_system() {
     [[ "$bicep_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ &&
        "$copilot_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail 'Invalid stable binary version.'
     command -v dnf5 >/dev/null || fail 'DNF5 is required; this is not an Azure Linux 4 WSL image.'
-    local -a packages=(azure-cli git jq curl unzip libicu tar gzip shadow-utils util-linux dnf5-plugin-automatic)
+    local -a packages=(azure-cli git jq curl unzip libicu tar gzip shadow-utils util-linux sudo dnf5-plugin-automatic)
     dnf5 --refresh --setopt=gpgcheck=1 install -y "${packages[@]}"
     dnf5 --setopt=gpgcheck=1 upgrade -y "${packages[@]}"
     if ! getent passwd "$user" >/dev/null; then
@@ -147,6 +165,7 @@ provision_system() {
         printf 'Created %s with a locked password; set one yourself with passwd if needed.\n' "$user"
     fi
     select_user "$user"
+    configure_sudo "$user" "$sudo_access"
     work=$(mktemp -d)
     trap "rm -rf -- '$work'" EXIT
     # Use the official RPM repository with mandatory package signature checking.
@@ -182,7 +201,7 @@ provision_system() {
 
 main() {
     case "${1:-}" in
-        system) [[ $# -eq 7 ]] || fail 'Invalid system arguments.'; shift; provision_system "$@" ;;
+        system) [[ $# -eq 8 ]] || fail 'Invalid system arguments.'; shift; provision_system "$@" ;;
         *) fail 'Expected system phase.' ;;
     esac
 }

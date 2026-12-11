@@ -41,6 +41,21 @@ release. Check `cat /etc/os-release` and `uname -m` inside Linux, or follow
 
 ## Startup issues
 
+### Password rejected or user is not in the sudoers file
+
+These are separate problems. Azure Linux requires passwords of at least 14
+characters; Launchpad does not weaken this policy. New Launchpad accounts have
+a locked password until you set one privately:
+
+```powershell
+wsl -d AzureLinux-4-GA -u root -- passwd devuser
+```
+
+Replace `devuser` with your Linux username. For an account created by an older
+Launchpad version, rerun the updated bootstrap without `-NoSudo` to grant
+standard sudo access. Exit and reopen existing Linux shells afterward.
+See [Linux passwords and administrator access](setup.md#linux-passwords-and-administrator-access).
+
 ### Account already exists
 
 The first interactive launch may prompt for an account and then report
