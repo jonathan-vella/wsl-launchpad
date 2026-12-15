@@ -37,6 +37,7 @@ Start with the [documentation index](docs/README.md).
 | Update WSL, packages, and developer tools | [Maintenance](docs/maintenance.md) |
 | Diagnose startup and setup failures | [Troubleshooting](docs/troubleshooting.md) |
 | Choose project storage and use VS Code | [Performance](docs/performance.md) |
+| Run Linux containers (`wslc`) and VS Code Dev Containers | [Containers](docs/containers.md) |
 | Apply optional shell and Git configuration | [Dotfiles](docs/dotfiles.md) |
 | Configure Microsoft corporate/APEX package feeds | [CFS](docs/cfs.md) |
 | Review Defender and managed-device guidance | [Defender](docs/defender.md) |
