@@ -15,6 +15,7 @@ environment where they run.
 | Update an existing installation and take backups | [Maintenance](maintenance.md) |
 | Diagnose prerequisites, startup, and recovery | [Troubleshooting](troubleshooting.md) |
 | Keep projects and tools in the right filesystem | [Performance and VS Code](performance.md) |
+| Run Linux containers (`wslc`) and VS Code Dev Containers | [WSL containers](containers.md) |
 | Apply the neutral starter or your own configuration | [Optional dotfiles](dotfiles.md) |
 | Review Windows and WSL security guidance | [Defender](defender.md) |
 | Check download verification and run local tests | [Validation](validation.md) |

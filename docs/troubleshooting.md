@@ -114,6 +114,22 @@ audio sockets or edit generated service files.
 - Microsoft corporate/APEX users should check [CFS setup](cfs.md) if package
   downloads fail. Do not disable TLS verification.
 
+## WSL containers (`wslc`) and Dev Containers
+
+- **`Error: spawn wslc ENOENT` when reopening a folder in a Dev Container:**
+  `wslc.exe` is a Windows-only binary. Opening a WSL-hosted folder (via
+  Remote - WSL or `\\wsl.localhost\...`) causes Dev Containers to invoke `wslc`
+  inside Linux, where no native binary exists. Open from a **local Windows VS
+  Code window** using **Clone Repository in Container Volume** or a Windows
+  folder checkout with `"dev.containers.dockerPath": "wslc"` and
+  `"dev.containers.executeInWSL": false`. See [WSL containers](containers.md).
+- **`error mounting ... to rootfs at "/var/run/docker-host.sock": not a directory`:**
+  `wslc` does not expose a host `/var/run/docker.sock` socket, so the
+  `docker-outside-of-docker` Dev Container feature fails on `wslc run`. Remove
+  that feature when using `wslc`, or use a Docker Engine-compatible runtime if
+  you need `docker` inside the dev container. See
+  [WSL containers](containers.md#limitations-with-devcontainerjson-features).
+
 ## Recovery boundaries
 
 - Launchpad saves original DNF and timer files next to the managed files with a
